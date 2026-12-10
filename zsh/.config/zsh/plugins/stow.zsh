@@ -51,6 +51,7 @@ function auto_stow() {
     [git]='git'
     [github-copilot]='nvim'
     [hammerspoon]='hs'
+    [icloud]='brctl'
     [kaggle]='conda'
     [karabiner]='karabiner_cli'
     [kitty]='kitty'
