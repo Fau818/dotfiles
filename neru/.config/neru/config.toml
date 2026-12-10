@@ -1,0 +1,183 @@
+# Neru: only what differs from the defaults; `neru config dump` shows the whole active config.
+# See https://github.com/y3owk1n/neru/blob/v1.64.0/docs/reference/configuration.md
+
+# ═══ Starting a mode ════════════════════════════════════════
+
+# The Silakka54's SYM layer (R1 held) sends one F-key for Neru, told apart by modifiers: A F20, Q and Y ⇧F20,
+# U ⌃F20, Z ⌘⇧F20, V ⌘F20, X ⌃⇧F20 (silakka54/firmware/README.md, "F-keys"). A label clicks at once; R1 + Z is
+# Nudge; R1 + X clicks where the pointer is, in a mode or none.
+[hotkeys]
+"F20" = "hints --action left_click"
+"Shift+F20" = 'recursive_grid --action move_mouse --on-exit "mode nudge"'
+"Ctrl+F20" = "scroll"
+"Cmd+F20" = "vim"
+"Ctrl+Shift+F20" = "action left_click"
+"Cmd+Shift+F20" = "mode nudge"
+# grid's and bisect's own keys took Finder's Go to Folder and the bookmarks bar
+"Primary+Shift+G" = "__disabled__"
+"Primary+Shift+B" = "__disabled__"
+
+# ═══ Hints ══════════════════════════════════════════════════
+
+[hints]
+# The 18 letters flash.nvim and Vimium use, written backwards: Neru keeps the first letters as one-key labels and
+# starts two-key labels with the last ones, Vimium the other way round. So here, as there, s a d f j k l lead.
+# Two keys label up to 324 targets.
+hint_characters = "mvchgoiurewlkjfdas"
+
+# A label left-clicks and leaves; with ⇧ (L2) held on its last letter, it right-clicks instead.
+[hints.select_with]
+shift = "action right_click"
+
+# ⇧ + a label letter now finishes labels, so the default ⇧ chords on letters go (Neru refuses both at once).
+# A mode passes only ⌃⌥⌘ combos on to [hotkeys], so the F-keys to switch modes are repeated in each.
+[hints.hotkeys]
+"Shift+L" = "__disabled__"
+"Shift+R" = "__disabled__"
+"Shift+M" = "__disabled__"
+"Shift+I" = "__disabled__"
+"Shift+U" = "__disabled__"
+"Shift+F20" = 'recursive_grid --action move_mouse --on-exit "mode nudge"'
+
+# ═══ Recursive grid ═════════════════════════════════════════
+
+# 3 × 3 on the left hand, pinky, ring and middle a column each: the keys sit where the cells do
+[recursive_grid]
+keys = "qweasdzxc"
+max_depth = 2  # two splits, so the third key picks the final cell: about 95 × 53 on the 2560 × 1440 screen
+
+[recursive_grid.ui]
+font_size = 12  # the labels' largest size (default 10); small cells still shrink them
+
+# Return (R1 tapped) clicks, ⌥ + Return double-clicks, ⇧ + Return right-clicks, and each leaves; ⌃ + Return grabs
+# (Drag, below). Not ⌘ + Return: L1 let go within 0.2 s is a Space.
+[recursive_grid.hotkeys]
+"Return" = ["action left_click", "idle"]
+"Alt+Return" = ["action left_click,left_click", "idle"]
+"Shift+Return" = ["action right_click", "idle"]
+"Ctrl+Return" = ["mode drag", "action left_click --state down"]
+"Shift+I" = "__disabled__"  # ⌃ + Return grabs instead, in Drag, which says so
+"Shift+U" = "__disabled__"
+"F20" = "hints --action left_click"
+
+# ═══ Nudge ══════════════════════════════════════════════════
+
+# The pointer from where it is: R1 + Z opens it, and so does the grid's third key, which moves the pointer there
+# and closes the grid (--action move_mouse, then --on-exit). h j k l (or the arrows) move it 10 px, held they
+# glide; Return clicks, ⌥ + Return (L3 held) double-clicks, ⇧ + Return right-clicks, and each leaves; ⌃ + Return
+# (caps held) grabs, in Drag; Esc leaves.
+[modes.nudge]
+indicator = "Nudge"
+
+[modes.nudge.hotkeys]
+"h" = "action move_mouse_relative --dx=-10 --dy=0"
+"j" = "action move_mouse_relative --dx=0 --dy=10"
+"k" = "action move_mouse_relative --dx=0 --dy=-10"
+"l" = "action move_mouse_relative --dx=10 --dy=0"
+"Left" = "action move_mouse_relative --dx=-10 --dy=0"
+"Down" = "action move_mouse_relative --dx=0 --dy=10"
+"Up" = "action move_mouse_relative --dx=0 --dy=-10"
+"Right" = "action move_mouse_relative --dx=10 --dy=0"
+"Return" = ["action left_click", "idle"]
+"Shift+Return" = ["action right_click", "idle"]
+"Alt+Return" = ["action left_click,left_click", "idle"]
+"Ctrl+Return" = ["mode drag", "action left_click --state down"]
+"F20" = "hints --action left_click"
+"Shift+F20" = 'recursive_grid --action move_mouse --on-exit "mode nudge"'
+
+# ═══ Drag ═══════════════════════════════════════════════════
+
+# The button held down, in a mode of its own so the indicator says Drag. ⌃ + Return in Grid, Nudge or Scroll opens
+# it, the mode first, since leaving a mode lets go of the button. Its keys move the pointer as Nudge's do, so they
+# drag; ⌃ + Return lets go and goes back to Nudge, Return lets go and leaves, and so does Esc. yabai's fn + drag
+# never starts from here: Neru writes its mouse events' modifiers itself (⌘⇧⌥⌃ at most), so a held fn isn't on them.
+[modes.drag]
+indicator = "Drag"
+
+[modes.drag.hotkeys]
+"h" = "action move_mouse_relative --dx=-10 --dy=0"
+"j" = "action move_mouse_relative --dx=0 --dy=10"
+"k" = "action move_mouse_relative --dx=0 --dy=-10"
+"l" = "action move_mouse_relative --dx=10 --dy=0"
+"Left" = "action move_mouse_relative --dx=-10 --dy=0"
+"Down" = "action move_mouse_relative --dx=0 --dy=10"
+"Up" = "action move_mouse_relative --dx=0 --dy=-10"
+"Right" = "action move_mouse_relative --dx=10 --dy=0"
+"Return" = ["action left_click --state up", "idle"]
+"Ctrl+Return" = ["action left_click --state up", "mode nudge"]
+
+# ═══ Scroll ═════════════════════════════════════════════════
+
+# Mos (reverse on) takes Neru's scrolls for a mouse wheel and flips them; this flips them back, so j shows more
+# below and h more on the left
+[scroll]
+invert_scroll = true
+
+# Clicks keep the mode here, so you can scroll on, or click twice for a double click (Neru counts clicks at one spot)
+[scroll.hotkeys]
+"Return" = "action left_click"
+"Alt+Return" = "action left_click,left_click"
+"Shift+Return" = "action right_click"
+"Ctrl+Return" = ["mode drag", "action left_click --state down"]
+"Shift+I" = "__disabled__"
+"Shift+U" = "__disabled__"
+"F20" = "hints --action left_click"
+"Shift+F20" = 'recursive_grid --action move_mouse --on-exit "mode nudge"'
+
+# ═══ Moving the pointer ═════════════════════════════════════
+
+# In any mode the arrows (Caps+hjkl, R1+hjkl) nudge the pointer 10 px; held, it glides and speeds up to 4×
+[held_repeat]
+enabled = true
+accel_enabled = true
+
+# A lone tap of ⇧ would stick to the next click
+[sticky_modifiers]
+enabled = false
+
+# ═══ Vim ════════════════════════════════════════════════════
+
+# Vim mode's keys follow Neovim's (nvim/lua/fau/keymaps/basic.lua). Neru never maps keys after an operator, so
+# Neovim's operator-pending ones (w as iw after y, d, c) stay vim's own here.
+[vim.keymaps.normal]
+"<Space>" = "<Nop>"  # the leader, as in Neovim
+"H" = "^"
+"J" = "5j"
+"K" = "5k"
+"L" = "g_"
+"?" = "*"
+"<Space>s" = "<Plug>(jump)"  # as flash's jump; s jumps too
+"U" = "<C-r>"
+"<C-r>" = "<Nop>"
+"x" = '"_x'  # x X c C keep the register, so a yank survives them
+"X" = '"_X'
+"c" = '"_c'
+"C" = '"_C'
+"q" = "<Nop>"  # Neovim's save; macros on Space q
+"<Space>q" = "q"
+"<C-h>" = "<C-w>h"  # the container left, below, above, right, as Neovim's windows
+"<C-j>" = "<C-w>j"
+"<C-k>" = "<C-w>k"
+"<C-l>" = "<C-w>l"
+"<Space>r" = "<Plug>(read-screen)"  # Ctrl+L's own job before
+
+[vim.keymaps.visual]
+"<Space>" = "<Nop>"
+"H" = "^"
+"J" = "5j"
+"K" = "5k"
+"L" = "g_"
+"x" = '"_x'
+"X" = '"_X'
+"c" = '"_c'
+"C" = '"_C'
+"p" = "P"  # paste over a selection without taking it into the register
+"w" = "iw"
+"W" = "iW"
+"ir" = "i]"
+"ar" = "a]"
+"ia" = "i>"
+"aa" = "a>"
+'a"' = '2i"'  # quotes with the quotes, without the spaces around them
+"a'" = "2i'"
+"a`" = "2i`"
