@@ -51,7 +51,7 @@ config=(
   mouse_follows_focus off
 
   debug_output off
-  external_bar all:32:0
+  external_bar main:32:0  # sketchybar is only on the main display
 
 
   # ─── Window ───────────────────────────────────────────────
@@ -119,8 +119,10 @@ yabai -m rule --add app="^Arc$" manage=on
 yabai -m rule --add app="^Arc$" title="^Space.*$" manage=off
 # Disable in Arc Preference
 yabai -m rule --add app="^Arc$" title="^Fau$" manage=off
-# TEST: Disable Unknown Title in Arc
+# Disable Unknown Title in Arc
 yabai -m rule --add app="^Arc$" title="^$" manage=off
+# Disable in Dia windows created without a title, e.g. Settings
+yabai -m rule --add app="^Dia$" title="^$" manage=off
 # Disable in Safari Preference (maybe `can-resize` is another way to do this)
 yabai -m rule --add app="^Safari$" title="General|Tabs|AutoFill|Passwords|Search|Security|Privacy|Websites|Profiles|Extensions|Advanced|Developer|Feature Flags" manage=off
 # NOTE: Restore to the old version behavior (< 0.7)
@@ -159,11 +161,11 @@ yabai -m signal --add event=application_visible action="command -v sketchybar &>
 
 # brew tap FelixKratz/formulae && brew install borders
 borders_black_list_array=(
-  CleanMyMac X
+  'CleanMyMac X'
   ChatGPT
   GrabIt
   HSTracker
-  Screen Studio
+  'Screen Studio'
 )
 borders_black_list=$(IFS=,; echo "${borders_black_list_array[*]}")
 

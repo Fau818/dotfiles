@@ -41,6 +41,7 @@ alias stow=__stow
 # Stow for installed binaries automatically
 function auto_stow() {
   typeset -A configs=(
+    [bailian]='python3'
     [bat]='bat'
     [clangd]='clangd'
     [ccstatusline]='claude'
@@ -53,11 +54,13 @@ function auto_stow() {
     [kaggle]='conda'
     [karabiner]='karabiner_cli'
     [kitty]='kitty'
+    [launchd]='launchctl'  # NOTE: launchd loads com.phoenix.env at the next login.
     [lazygit]='lazygit'
     [netrc]='python3'
     [pip]='python3'
     [sketchybar]='sketchybar'
     [ssh]='ssh'
+    [tmux]='tmux'
     [uv]='uv'
     [vscode]='code'
     [wakatime]='wakatime-cli'

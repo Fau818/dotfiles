@@ -98,7 +98,7 @@ end
 local space_window_observer = sbar.add("item", space_window_observer_config)
 
 -- Space State Observer.
--- Drives active/inactive state for all space items. See subscribe block below.
+-- Recolors the selected space when its layout type changes. See its listener below.
 local space_state_observer = sbar.add("item", { drawing = false, updates = true })
 
 -- Space Indicator
@@ -255,31 +255,35 @@ space_window_observer:subscribe("space_windows_change", update_space_app)
 
 -- ═══════════════════ Space State Observer ═══════════════════
 
---- Track active space index and type to update space item states accordingly.
-local last_idx, last_type = nil, nil
-space_state_observer:subscribe({ "forced", "space_change", "skhd_space_type_changed", "yabai_loaded" }, function()
-  sbar.exec("yabai -m query --spaces --space", function(focused)
-    if type(focused) ~= "table" then return end
-    local new_idx, new_type = focused.index, focused.type
-    local color = colors.yabai[new_type] or colors.yabai.error
+-- NOTE: The space shown on the main display comes from sketchybar's own `space_change` (its INFO, such as
+-- \     `{"display-1": 1}`), not a yabai query: at `space_change` yabai can still see the old space, which once left a
+-- \     closed fullscreen app's space highlighted. The bar is only on the main display, sketchybar's display 1.
+local shown_idx = nil
 
-    if last_idx == nil then
-      -- CASE1: Initialization
-      for i = 1, 10 do
-        local s = spaces[i]
-        if s then if i == new_idx then set_active(s, color) else set_inactive(s) end end
-      end
-    elseif last_idx ~= new_idx then
-      -- CASE2: Active space changed. Set old to inactive, new to active.
-      if spaces[last_idx] then set_inactive(spaces[last_idx]) end
-      if spaces[new_idx]  then set_active(spaces[new_idx], color) end
-    elseif last_type ~= new_type then
-      -- CASE3: Same active space, but type changed. Update bg color.
-      sbar.animate("tanh", 5, function() spaces[new_idx]:set({ background = { color = color } }) end)
-    end
-
-    last_idx, last_type = new_idx, new_type
+---Highlight space `i` in its yabai layout type's color (bsp, stack, float).
+---@param i number Space index.
+local function highlight(i)
+  sbar.exec(("yabai -m query --spaces --space %d"):format(i), function(info)
+    set_active(spaces[i], type(info) == "table" and colors.yabai[info.type] or colors.yabai.error)
   end)
+end
+
+-- space_change: Move the highlight to the space now shown on the main display (at first, off all the others).
+space_state_observer:subscribe("space_change", function(env)
+  local idx = type(env.INFO) == "table" and tonumber(env.INFO["display-1"]) or nil
+  if idx == nil or idx == shown_idx then return end
+  if shown_idx == nil then
+    for i = 1, 10 do if i ~= idx then set_inactive(spaces[i]) end end
+  elseif spaces[shown_idx] then
+    set_inactive(spaces[shown_idx])
+  end
+  shown_idx = idx
+  if spaces[idx] then highlight(idx) end
+end)
+
+-- skhd_space_type_changed, yabai_loaded: Recolor it.
+space_state_observer:subscribe({ "skhd_space_type_changed", "yabai_loaded" }, function()
+  if shown_idx and spaces[shown_idx] then highlight(shown_idx) end
 end)
 
 
