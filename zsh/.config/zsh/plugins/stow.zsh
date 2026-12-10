@@ -51,11 +51,13 @@ function auto_stow() {
     [git]='git'
     [github-copilot]='nvim'
     [hammerspoon]='hs'
+    [icloud]='brctl'
     [kaggle]='conda'
     [karabiner]='karabiner_cli'
     [kitty]='kitty'
     [launchd]='launchctl'  # NOTE: launchd loads com.phoenix.env at the next login.
     [lazygit]='lazygit'
+    [neru]='neru'
     [netrc]='python3'
     [pip]='python3'
     [sketchybar]='sketchybar'

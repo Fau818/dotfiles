@@ -1,0 +1,28 @@
+#compdef icloudctl
+
+_icloudctl() {
+  local -a commands=(
+    'status:free space, downloads in flight and queued downloads'
+    'pause:stop iCloud sync'
+    'resume:continue iCloud sync'
+    'cancel:cancel every queued download'
+    'evict:remove the local copies of iCloud files'
+    'offline:run a command that cannot download iCloud files'
+    'online:run a command that downloads the iCloud files it reads'
+    'watch:run one watchdog check'
+    'install:install the watchdog'
+    'uninstall:remove the watchdog'
+  )
+
+  if (( CURRENT == 2 )); then
+    _describe -t commands 'icloudctl command' commands
+    return
+  fi
+  case "${words[2]}" in
+    evict) _files ;;
+    # Complete the command to run, then its own arguments.
+    offline | online) shift 2 words; (( CURRENT -= 2 )); _normal ;;
+  esac
+}
+
+_icloudctl "$@"

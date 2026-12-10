@@ -1,0 +1,145 @@
+<title>Keyboard Pointer App</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* One reading column: the answer, how each style finds a target, four shortlist cards, the rest in a table, setup notes, sources */
+:root {
+  --bg: #f2f4f7; --panel: #ffffff; --fg: #1b2029; --muted: #5b6474; --line: #d8dde6;
+  --accent: #2f5fd0; --accent-bg: #e3ebfb;
+  --rs: #2f5fd0; --rs-bg: #e3ebfb;
+  --two: #7a4fc4; --two-bg: #eee6fb;
+  --fix: #0f7f73; --fix-bg: #dcf2ef;
+  --ui: #b35a12; --ui-bg: #fbeadb;
+  --ts: #876a0c; --ts-bg: #f6efcf;
+  --pm: #4b5563; --pm-bg: #e8ebf0;
+  --warn: #b42318; --warn-bg: #fde8e6;
+  --kbd: #eef1f5; --kbd-edge: #c8ced8;
+  --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --head: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --mono: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #14171c; --panel: #1b1f26; --fg: #e5e8ee; --muted: #9aa2b0; --line: #2d323c;
+  --accent: #7ea3f2; --accent-bg: #1d2b45;
+  --rs: #7ea3f2; --rs-bg: #1d2b45; --two: #b79cf0; --two-bg: #2b2342; --fix: #5fcfbf; --fix-bg: #163430;
+  --ui: #f0a564; --ui-bg: #3b2a19; --ts: #e2c45e; --ts-bg: #352d12; --pm: #b3bac6; --pm-bg: #262b33;
+  --warn: #f28b82; --warn-bg: #3b1d1b; --kbd: #252a33; --kbd-edge: #3b414d;
+  color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #14171c; --panel: #1b1f26; --fg: #e5e8ee; --muted: #9aa2b0; --line: #2d323c;
+  --accent: #7ea3f2; --accent-bg: #1d2b45;
+  --rs: #7ea3f2; --rs-bg: #1d2b45; --two: #b79cf0; --two-bg: #2b2342; --fix: #5fcfbf; --fix-bg: #163430;
+  --ui: #f0a564; --ui-bg: #3b2a19; --ts: #e2c45e; --ts-bg: #352d12; --pm: #b3bac6; --pm-bg: #262b33;
+  --warn: #f28b82; --warn-bg: #3b1d1b; --kbd: #252a33; --kbd-edge: #3b414d;
+  color-scheme: dark; }
+body { background: var(--bg); color: var(--fg); font: 15px/1.6 var(--sans); }
+main { max-width: 1040px; margin: 0 auto; padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 28px; }
+h1, h2, h3 { font-family: var(--head); margin: 0; line-height: 1.2; text-wrap: balance; }
+h1 { font-size: 1.9rem; }
+h2 { font-size: 1.3rem; }
+h3 { font-size: 1.12rem; }
+p { margin: 0; max-width: 70ch; }
+a { color: var(--accent); text-underline-offset: 3px; }
+.muted { color: var(--muted); }
+header { display: grid; gap: 8px; }
+.answer { background: var(--accent-bg); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; display: grid; gap: 6px; }
+.answer strong { color: var(--fg); }
+section { display: grid; gap: 14px; min-width: 0; }
+kbd { font-family: var(--mono); font-size: 0.82em; background: var(--kbd); border: 1px solid var(--kbd-edge); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; white-space: nowrap; }
+code { font-family: var(--mono); font-size: 0.85em; background: var(--kbd); border-radius: 4px; padding: 1px 5px; overflow-wrap: anywhere; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.02em; padding: 2px 8px; border-radius: 999px; border: 1px solid; white-space: nowrap; }
+.chip.rs { color: var(--rs); background: var(--rs-bg); border-color: var(--rs); }
+.chip.two { color: var(--two); background: var(--two-bg); border-color: var(--two); }
+.chip.fix { color: var(--fix); background: var(--fix-bg); border-color: var(--fix); }
+.chip.ui { color: var(--ui); background: var(--ui-bg); border-color: var(--ui); }
+.chip.ts { color: var(--ts); background: var(--ts-bg); border-color: var(--ts); }
+.chip.pm { color: var(--pm); background: var(--pm-bg); border-color: var(--pm); }
+.styles { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+.style { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: grid; gap: 8px; align-content: start; }
+.style svg { width: 100%; height: auto; display: block; }
+.style p { font-size: 0.88rem; color: var(--muted); }
+svg .frame { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+svg .grid { stroke: var(--muted); stroke-width: 1; opacity: 0.55; fill: none; }
+svg .pick-rs { fill: var(--rs-bg); stroke: var(--rs); stroke-width: 1.5; }
+svg .pick-two { fill: var(--two-bg); stroke: var(--two); stroke-width: 1.5; }
+svg .fine { stroke: var(--rs); stroke-width: 0.8; fill: none; }
+svg .fine-two { stroke: var(--two); stroke-width: 0.8; fill: none; }
+svg .dot { fill: var(--warn); }
+svg .lbl { font-family: var(--mono); font-size: 7px; fill: var(--muted); text-anchor: middle; }
+svg .lbl-on { font-family: var(--mono); font-size: 7px; fill: var(--two); text-anchor: middle; font-weight: 600; }
+svg .btn { fill: var(--kbd); stroke: var(--kbd-edge); stroke-width: 1; }
+svg .tag { fill: var(--ui); }
+svg .tag-text { font-family: var(--mono); font-size: 7px; fill: var(--panel); text-anchor: middle; font-weight: 600; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.card.top { border-color: var(--rs); box-shadow: inset 0 0 0 1px var(--rs); }
+.card .verdict { color: var(--muted); }
+.card dl { display: grid; grid-template-columns: 6.5em 1fr; gap: 6px 12px; margin: 0; font-size: 0.9rem; }
+.card dt { color: var(--muted); font-weight: 600; }
+.card dd { margin: 0; min-width: 0; }
+.watch { font-size: 0.88rem; background: var(--warn-bg); color: var(--fg); border-radius: 8px; padding: 8px 10px; }
+.watch b { color: var(--warn); }
+.tablewrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+table { border-collapse: collapse; width: 100%; min-width: 760px; font-size: 0.88rem; }
+th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-top: 1px solid var(--line); }
+thead th { border-top: 0; font-family: var(--head); font-weight: 600; color: var(--muted); font-size: 0.8rem; letter-spacing: 0.04em; text-transform: uppercase; }
+tbody th { font-weight: 600; white-space: nowrap; }
+td .chips { gap: 4px; }
+.notes { display: grid; gap: 10px; margin: 0; padding-left: 1.2em; max-width: 78ch; }
+.sources { font-size: 0.85rem; color: var(--muted); display: grid; gap: 4px; }
+.sources a { overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+<main>
+<header>
+  <h1>Keyboard Pointer App</h1>
+  <p class="muted">Clicking, pointing and scrolling from the keyboard on macOS 27, for the Silakka54. Checked on 2026-12-04; trimmed to the one app worth using on 2026-12-07.</p>
+</header>
+
+<div class="answer">
+  <p><strong>Neru, installed 12-07.</strong> It is the recursive grid you remember: the screen splits into 3×3, each key press splits the chosen cell again, and after two or three presses you click. It also labels buttons and scrolls, so one free app covers it all.</p>
+</div>
+
+<section>
+  <h2>Neru</h2>
+  <div class="cards">
+    <article class="card top">
+      <h3>Neru</h3>
+      <p class="verdict">Free, and the closest match: a recursive grid, plus hints and scrolling in the same app.</p>
+      <div class="chips"><span class="chip rs">Recursive grid</span><span class="chip two">Two-level grid</span><span class="chip ui">Labels on UI</span><span class="chip pm">Pointer</span></div>
+      <dl>
+        <dt>Keys</dt><dd><kbd>⌘⇧C</kbd> recursive 3×3 grid (cells <code>r t y / f g h / v b n</code>, Backspace goes back a level, Space starts over); <kbd>⌘⇧B</kbd> bisect (<code>hjkl</code> halves, <code>yubn</code> quarters); <kbd>⌘⇧G</kbd> grid; <kbd>⌘⇧Space</kbd> hints; <kbd>⌘⇧S</kbd> scroll.</dd>
+        <dt>Clicks</dt><dd><kbd>⇧L</kbd> left, <kbd>⇧R</kbd> right, <kbd>⇧M</kbd> middle; drag with <kbd>⇧I</kbd> then <kbd>⇧U</kbd>; arrows nudge 10 px; double and triple click need a chained action in the config.</dd>
+        <dt>Price</dt><dd>Free, MIT.</dd>
+        <dt>macOS 27</dt><dd>Needs macOS 14+. The author verified it on 27.2.1 (PR #1998, merged 2026-11-17).</dd>
+        <dt>Status</dt><dd>v1.64.0 on 2026-11-30; commits up to 2026-12-04.</dd>
+        <dt>Displays</dt><dd>Draws on the display under the pointer; a Monitor Select mode jumps between displays.</dd>
+        <dt>Install</dt><dd>Installed 2026-12-07 with <code>brew install --cask y3owk1n/tap/neru</code>; <code>neru services install</code> starts it at login.</dd>
+      </dl>
+      <p class="watch"><b>Watch:</b> its default <kbd>⌘⇧S</kbd>, <kbd>⌘⇧G</kbd> and <kbd>⌘⇧C</kbd> hide Save As, Go to Folder and Finder's Computer window. Open bug #1982: hints do nothing when the pointer is on another display than the focused window.</p>
+    </article>
+  </div>
+</section>
+
+<section>
+  <h2>For this setup</h2>
+  <ol class="notes">
+    <li><strong>Move its keys onto the Silakka54.</strong> Until then its defaults <kbd>⌘⇧S</kbd>, <kbd>⌘⇧G</kbd> and <kbd>⌘⇧C</kbd> take Save As, Go to Folder and Finder's Computer window. The grid goes on a key of ours once the thumbs are settled: the bottom-left's tap in draft B, the bottom-right in draft A (key page, Draft).</li>
+    <li><strong>Permissions.</strong> Accessibility, which macOS 27 may list as "Device Control and Data Access"; Screen Recording only for its vision-based hints.</li>
+    <li><strong>Two displays.</strong> It draws on the display under the pointer; Monitor Select jumps between displays.</li>
+    <li><strong>If its hints fall short:</strong> Homerow labels buttons and links best ($25 once, no grid, the active display only), and Neru's grid still reaches what has no label.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>Sources</h2>
+  <div class="sources">
+    <a href="https://github.com/y3owk1n/neru" target="_blank" rel="noopener">github.com/y3owk1n/neru</a>
+    <a href="https://neru.kylewong.my/guide/using-neru/" target="_blank" rel="noopener">neru.kylewong.my: using Neru</a>
+    <a href="https://www.homerow.app/changelog" target="_blank" rel="noopener">homerow.app: changelog</a>
+  </div>
+</section>
+</main>

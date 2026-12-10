@@ -1,6 +1,6 @@
 # Pane mode: tmux's keys with no prefix, entered with ctrl+s; kitty.conf includes the map lines this prints.
 #   1. ctrl+s enters `hold`, whose keys keep it on.
-#   2. On releasing ctrl+s, Karabiner (karabiner.json, kitty only) sends esc, which leaves the mode, or f20 if
+#   2. On releasing ctrl+s, Karabiner (karabiner.json, kitty only) sends esc, which leaves the mode, or f19 if
 #      nothing else was pressed, which switches to `pane`, left after its next key.
 #   3. Both modes get the same keys below.
 
@@ -57,11 +57,11 @@ print("map --new-mode hold --on-unknown ignore f34")
 print("map --new-mode pane --on-unknown ignore f35")
 
 print(f"map ctrl+s combine : push_keyboard_mode hold : {ON}")
-print("map --mode hold f20 combine : pop_keyboard_mode : push_keyboard_mode pane")
+print("map --mode hold f19 combine : pop_keyboard_mode : push_keyboard_mode pane")
 
-# NOTE: As tmux's prefix pressed twice: ctrl+s reaches the program. Its own tap's f20 then arrives with no mode on.
+# NOTE: As tmux's prefix pressed twice: ctrl+s reaches the program. Its own tap's f19 then arrives with no mode on.
 print(f"map --mode pane ctrl+s combine : {OFF} : send_key ctrl+s")
-print("map f20 no_op")
+print("map f19 no_op")
 
 for mode in ("hold", "pane"):
   for key in ("esc", "a"):
