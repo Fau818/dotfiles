@@ -1,0 +1,286 @@
+#!/usr/bin/env zsh
+# Watch, pause and repair iCloud Drive downloads on macOS; exits non-zero when a step fails.
+#   status               free space, downloads in flight, sync and watchdog state, queued downloads by folder
+#   pause | resume       stop or continue iCloud sync, that is, its bird and cloudd daemons
+#   cancel               cancel every queued download except Keep Downloaded ones, then let sync run
+#   evict <path>...      remove the local copies of iCloud files; they stay in iCloud
+#   offline <cmd>...     a fallback: run a command that can't download, since reading a cloud-only file fails
+#                        with EDEADLK, and neither can what it starts
+#   online <cmd>...      run a command that downloads the cloud-only files it reads, as usual, even inside `offline`
+#   watch                one check, which the watchdog runs: pause sync and notify when downloads run away
+#   install | uninstall  the watchdog, a LaunchAgent that runs `watch`
+# How iCloud downloads run away, and how these commands stop them: ~/.local/share/icloudctl/README.md
+source "$ZPLUGINDIR/colorful_print.zsh"  # NOTE: before `set -u`, which it isn't written for
+set -euo pipefail
+zmodload -F zsh/stat b:zstat
+
+SELF="${0:A}"
+SHARE="${SELF:h:h}/share/icloudctl"
+CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/icloudctl"
+HELPER="$CACHE/helper"
+MMCS=("$HOME"/Library/Caches/CloudKit/com.apple.bird/*/MMCS(N/))  # NOTE: cloudd's download folders, one per account
+LABEL='com.phoenix.icloudctl'
+PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
+LOG="$HOME/Library/Logs/icloudctl.log"
+MAX_INFLIGHT_GB="${ICLOUDCTL_MAX_INFLIGHT_GB:-20}"  # `watch` pauses sync with more than this in flight,
+MIN_FREE_GB="${ICLOUDCTL_MIN_FREE_GB:-10}"          # or with less than this free while 1 GB or more is in flight
+SNOOZE_MIN=60                                       # minutes after `resume` or `cancel` in which `watch` allows any amount in flight
+typeset -a QUEUED PINNED                            # document IDs, filled by `read_queue`
+
+
+# ═════════════════════════ Helpers ══════════════════════════
+
+# Print the header of this file, which is the usage, and exit 2.
+function usage() { awk 'NR > 1 && !/^#/ { exit } NR > 1 { sub(/^# ?/, ""); print }' "$SELF" >&2; exit 2 }
+
+# Build the Swift helper when it's missing or older than its source.
+function build_helper() {
+  [[ -x "$HELPER" && "$HELPER" -nt "$SHARE/helper.swift" ]] && return 0
+  echo_info 'Building the helper, once...' >&2
+  mkdir -p "$CACHE"
+  if ! swiftc -O -o "$HELPER.tmp" "$SHARE/helper.swift" 2> "$CACHE/build.log"; then
+    echo_error "Couldn't build the helper, which needs the Command Line Tools; see $(echo_hl "$CACHE/build.log")." >&2
+    return 1
+  fi
+  mv -f "$HELPER.tmp" "$HELPER"
+}
+
+# Print the PIDs of the sync daemons: bird for iCloud Drive, and this user's cloudd for CloudKit.
+function daemons() { pgrep -x bird || true; pgrep -x -u "$UID" cloudd || true }
+
+# Succeed when iCloud sync is paused, that is, a daemon is stopped.
+function paused() {
+  local -a pids=($(daemons))
+  (( ${#pids} )) && [[ "$(ps -o stat= -p "${(j:,:)pids}")" == *T* ]]
+}
+
+# Mark now as the start of the time in which `watch` allows any amount in flight.
+function snooze() { mkdir -p "$CACHE" && touch "$CACHE/snooze" }
+
+# Print the free KB on the home volume.
+function free_kb() { df -k "$HOME" | awk 'NR == 2 { print $4 }' }
+
+# Print the KB that downloads in flight take: cloudd's temp files, which it allocates in full when they start.
+function inflight_kb() {
+  local -a files=(${^MMCS}/tmpm-*(N.))
+  if (( ${#files} )); then du -ck "${files[@]}" | awk 'END { print $1 }'; else print 0; fi
+}
+
+# Print KB as MB, or as GB with one decimal from 1 GB up.
+function human() {
+  if (( $1 < 1048576 )); then printf '%d MB' $(( $1 / 1024 )); else printf '%.1f GB' $(( $1 / 1048576.0 )); fi
+}
+
+# Unload the watchdog, waiting until launchd has let it go.
+function unload() {
+  launchctl bootout "gui/$UID/$LABEL" 2> /dev/null || true
+  local i
+  for (( i = 0; i < 50; i++ )); do launchctl print "gui/$UID/$LABEL" &> /dev/null || return 0; sleep 0.1; done
+}
+
+
+# ─── Queue ──────────────────────────────────────────────────
+
+# Fill QUEUED and PINNED with the document IDs of fileproviderd's queued downloads.
+#   1. Read its job list, where each queued download is a `materialize(docID(<id>)) why:<reasons>` job
+#   2. Put the ones with `pinned` in their reasons, which keep Keep Downloaded folders downloaded, in PINNED
+#   3. Put the rest, such as a Finder copy's or an app's requests, in QUEUED
+function read_queue() {
+  local dump line
+  dump="$(fileproviderctl dump -l 2> /dev/null)" || { echo_error "Couldn't read fileproviderd's job list." >&2; return 1 }
+  QUEUED=() PINNED=()
+  for line in ${(f)"$(print -r -- "$dump" | sed -nE 's/.*materialize\(docID\(([0-9]+)\)\) why:([^ ]+).*/\1 \2/p')"}; do
+    if [[ "${line#* }" == *pinned* ]]; then PINNED+=("${line%% *}"); else QUEUED+=("${line%% *}"); fi
+  done
+  QUEUED=(${(u)QUEUED}) PINNED=(${(u)PINNED})
+}
+
+# Print the paths of the files with the given document IDs, as Spotlight knows them.
+function paths_of() {
+  local i
+  for (( i = 1; i <= $#; i += 100 )); do
+    mdfind "${(j: || :)${(@)argv[i,i+99]/#/kMDItemDocumentIdentifier == }}"
+  done
+}
+
+
+# ═════════════════════════ Commands ═════════════════════════
+
+function cmd_status() {
+  local -a files=(${^MMCS}/tmpm-*(N.)) pids=($(daemons))
+  local sync='running' watchdog="off; $(echo_hl 'icloudctl install') turns it on"
+  if (( ! ${#pids} )); then
+    sync='idle; its daemons start on demand'
+  elif paused; then
+    sync="paused; $(echo_hl 'icloudctl resume') continues it"
+  fi
+  if launchctl print "gui/$UID/$LABEL" &> /dev/null; then watchdog='on'; fi
+  printf '%-13s%s\n' 'Free space' "$(human "$(free_kb)")" 'In flight' "$(human "$(inflight_kb)"), temp files: ${#files}" \
+    'iCloud sync' "$sync" 'Watchdog' "$watchdog"
+
+  read_queue
+  if (( ${#QUEUED} )); then
+    # Group the queued files by folder, biggest first
+    local -A count size
+    local -a sz rows
+    local p d row total=0
+    for p in ${(f)"$(paths_of $QUEUED)"}; do
+      zstat -A sz +size -- "$p" 2> /dev/null || continue
+      d="${p:h}"
+      count[$d]=$(( ${count[$d]:-0} + 1 ))
+      size[$d]=$(( ${size[$d]:-0} + sz[1] ))
+    done
+    for d in ${(k)size}; do
+      total=$(( total + size[$d] ))
+      rows+=("${size[$d]} ${count[$d]} $d")
+    done
+    rows=(${(On)rows})
+    printf '%-13s%s\n' 'Queued' "${#QUEUED} downloads, $(human $(( total / 1024 )))"
+    for row in ${rows[1,10]}; do
+      d="${row#* }"
+      printf '%13s%5d  %8s  %s\n' '' "${d%% *}" "$(human $(( ${row%% *} / 1024 )))" "${${d#* }/#$HOME/~}"
+    done
+    if (( ${#rows} > 10 )); then printf '%13s%s\n' '' "and $(( ${#rows} - 10 )) more folders"; fi
+  else
+    printf '%-13s%s\n' 'Queued' 'nothing'
+  fi
+  if (( ${#PINNED} )); then printf '%-13s%s\n' 'Kept' "${#PINNED} downloads for Keep Downloaded folders"; fi
+  if (( ${#QUEUED} )); then print -r -- "$(echo_hl 'icloudctl cancel') cancels the queued downloads."; fi
+}
+
+function cmd_pause() {
+  local -a pids=($(daemons))
+  if (( ! ${#pids} )); then echo_warn "iCloud sync isn't running."; return 0; fi
+  kill -STOP $pids
+  echo_ok "Paused iCloud sync; $(echo_hl 'icloudctl resume') continues it."
+}
+
+function cmd_resume() {
+  local -a pids=($(daemons))
+  if (( ${#pids} )); then kill -CONT $pids; fi
+  snooze
+  echo_ok "Resumed iCloud sync; for the next $SNOOZE_MIN minutes the watchdog only steps in when free space runs low."
+}
+
+# Cancel the queued downloads, the way Finder's ✕ on a download does, but for all of them.
+#   1. Find the queued downloads, and the folders their files are in
+#   2. Start the helper, which cancels each download in those folders as soon as it starts
+#   3. Restart the daemons, which frees their temp files and starts the queued downloads
+#   4. Wait for the queue to empty, pausing sync again if free space runs low
+function cmd_cancel() {
+  read_queue
+  if (( ! ${#QUEUED} )); then echo_ok 'No queued downloads.'; return 0; fi
+  local -a paths=(${(f)"$(paths_of $QUEUED)"})
+  local -a folders=(${(u)paths:h})
+  if (( ${#paths} < ${#QUEUED} )); then
+    echo_warn "Spotlight doesn't know $(( ${#QUEUED} - ${#paths} )) of the ${#QUEUED} queued files, so those can't be cancelled."
+  fi
+  echo_info "Cancelling ${#QUEUED} queued downloads..."
+
+  build_helper
+  local cancelled="$CACHE/cancelled"
+  "$HELPER" cancel 600 $folders > "$cancelled" &
+  trap "kill $! 2> /dev/null || true" EXIT
+  sleep 1  # NOTE: lets the subscriptions register before the downloads start
+
+  snooze
+  rm -f ${^MMCS}/tmpm-*(N.)
+  local -a pids=($(daemons))
+  if (( ${#pids} )); then kill -9 $pids; fi  # NOTE: launchd starts them again on demand, and not stopped
+
+  local left=${#QUEUED} waited=0
+  while (( left && waited < 300 )); do
+    sleep 10
+    waited=$(( waited + 10 ))
+    if (( $(free_kb) < MIN_FREE_GB * 1048576 )); then
+      cmd_pause > /dev/null
+      echo_error "Free space fell under $MIN_FREE_GB GB, so iCloud sync is paused again."
+      return 1
+    fi
+    read_queue
+    left=${#QUEUED}
+    echo_info "Cancelled $(wc -l < "$cancelled" | tr -d ' '), $left still queued."
+  done
+  if (( left )); then
+    echo_warn "$left downloads are still queued; something may keep asking for them, such as a Finder copy that's still running."
+    return 1
+  fi
+  echo_ok 'Cancelled every queued download; iCloud sync is running.'
+}
+
+# Pause sync when downloads run away, and say why in the log and a notification.
+#   CASE 1: More than MAX_INFLIGHT_GB in flight, unless sync was resumed in the last SNOOZE_MIN minutes
+#   CASE 2: Less than MIN_FREE_GB free, with 1 GB or more in flight
+function cmd_watch() {
+  local inflight=$(inflight_kb) free=$(free_kb) reason=''
+  local -a snoozed=("$CACHE"/snooze(Nmm-$SNOOZE_MIN)) pids=($(daemons))
+  if (( inflight >= MAX_INFLIGHT_GB * 1048576 && ! ${#snoozed} )); then
+    reason="$(human $inflight) of downloads in flight"
+  elif (( free < MIN_FREE_GB * 1048576 && inflight >= 1048576 )); then
+    reason="only $(human $free) free, with $(human $inflight) of downloads in flight"
+  fi
+  if [[ -z "$reason" ]] || (( ! ${#pids} )) || paused; then return 0; fi
+
+  kill -STOP $pids
+  print -r -- "$(date '+%F %T') paused iCloud sync: $reason"
+  osascript -e "display notification \"Paused, $reason. Run icloudctl status.\" with title \"iCloud\" sound name \"Basso\"" \
+    &> /dev/null || true
+}
+
+function cmd_install() {
+  build_helper
+  local dir watch_paths=''
+  for dir in $MMCS; do watch_paths+="    <string>$dir</string>"$'\n'; done
+  if [[ -n "$watch_paths" ]]; then
+    watch_paths="  <key>WatchPaths</key>"$'\n'"  <array>"$'\n'"$watch_paths  </array>"$'\n'
+  else
+    echo_warn "No iCloud download folder yet, so the watchdog checks only once a minute; install again later."
+  fi
+
+  unload
+  mkdir -p "${PLIST:h}" "${LOG:h}"
+  cat > "$PLIST" << EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>$LABEL</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>${commands[icloudctl]:-$SELF}</string>
+    <string>watch</string>
+  </array>
+  <!-- NOTE: Runs as soon as cloudd's download folders change, and once a minute in case they moved. -->
+${watch_paths}  <key>StartInterval</key>
+  <integer>60</integer>
+  <key>StandardOutPath</key>
+  <string>$LOG</string>
+  <key>StandardErrorPath</key>
+  <string>$LOG</string>
+</dict>
+</plist>
+EOF
+  launchctl bootstrap "gui/$UID" "$PLIST"
+  echo_ok "Installed the watchdog $(echo_hl "$LABEL"); it logs to $(echo_hl "${LOG/#$HOME/~}")."
+}
+
+function cmd_uninstall() {
+  unload
+  rm -f "$PLIST"
+  echo_ok 'Removed the watchdog.'
+}
+
+
+case "${1:-status}" in
+  status)           cmd_status ;;
+  pause)            cmd_pause ;;
+  resume)           cmd_resume ;;
+  cancel)           cmd_cancel ;;
+  watch)            cmd_watch ;;
+  install)          cmd_install ;;
+  uninstall)        cmd_uninstall ;;
+  evict)            (( $# > 1 )) || usage; build_helper; exec "$HELPER" evict "${@[2,-1]}" ;;
+  offline | online) (( $# > 1 )) || usage; build_helper; exec "$HELPER" policy "${${1/offline/off}/online/on}" "${@[2,-1]}" ;;
+  *)                usage ;;
+esac
