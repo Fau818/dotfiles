@@ -56,6 +56,7 @@ function auto_stow() {
     [kitty]='kitty'
     [launchd]='launchctl'  # NOTE: launchd loads com.phoenix.env at the next login.
     [lazygit]='lazygit'
+    [neru]='neru'
     [netrc]='python3'
     [pip]='python3'
     [sketchybar]='sketchybar'
