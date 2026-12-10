@@ -9,10 +9,12 @@ hammerspoon/.config/hammerspoon/Spoons/EmmyLua.spoon/annotations/
 
 # ─── Karabiner ──────────────────────────────────────────────
 karabiner/.config/karabiner/automatic_backups
+karabiner/.config/karabiner/silakka54/firmware-backup
 
 
 # ─── Lazygit ────────────────────────────────────────────────
 lazygit/.config/lazygit/state.yml
+lazygit/.config/lazygit/state.yml.lock
 lazygit/.config/lazygit/github_pull_requests.json
 
 
