@@ -2,26 +2,22 @@
 # ║                           Skhd                           ║
 # ╚══════════════════════════════════════════════════════════╝
 
-# WINKEY1: rshift + lalt
-# WINKEY2: lctrl + rshift + lalt
-# WINKEY3: rshift + lalt + fn
-# WINKEY4: lctrl + rshift + lalt + fn
-# WINKEY5: rshift
+# Run ./check.py before `skhd --reload`: over a single line it can't parse, skhd drops every hotkey.
 
-
-# ┌──────────────────────────────────────────────────────────┐
-# │                           MICS                           │
-# └──────────────────────────────────────────────────────────┘
-
-# Restart yabai (WINKEY4)
-lctrl + rshift + lalt + fn - r : yabai --restart-service
-
+# Two WINKEYs, made by Karabiner's "Window Keys" rule from keys held down:
+#   WINKEY1: rshift + lalt, hold `~`. Look: move the focus, and toggle the window it is on.
+#   WINKEY2: lctrl + rshift + lalt, hold Esc or Shift + `~` (either first; the Silakka54's Esc is `~` on
+#            layer 1). Move: carry the window there, and arrange the space.
+# A key names the same place in both: h/j/k/l a direction, and so do y/u/i/o above them,
+# p/n the next window in the stack, 1-9 a place in the stack (0 the last), [ and ] a space, , and . a display.
+# h/j/k/l: look focuses, move swaps with that window. y/u/i/o: look resizes, move stacks onto that window.
+# Space: look cycles a window's size.
 
 # ┌──────────────────────────────────────────────────────────┐
-# │                          Window                          │
+# │                      Look (WINKEY1)                      │
 # └──────────────────────────────────────────────────────────┘
 
-# Focus window (WINKEY1)
+# Focus window
 rshift + lalt - h : yabai -m window --focus west  || yabai -m window --focus stack.prev || yabai -m window --focus stack.last
 rshift + lalt - j : yabai -m window --focus south || yabai -m window --focus stack.next || yabai -m window --focus stack.first
 rshift + lalt - k : yabai -m window --focus north || yabai -m window --focus stack.prev || yabai -m window --focus stack.last
@@ -29,129 +25,116 @@ rshift + lalt - l : yabai -m window --focus east  || yabai -m window --focus sta
 rshift + lalt - p : yabai -m window --focus stack.prev || yabai -m window --focus stack.last
 rshift + lalt - n : yabai -m window --focus stack.next || yabai -m window --focus stack.first
 
-# Focus the N-th window of the stack (WINKEY3)
-rshift + lalt + fn - 1 : yabai -m window --focus stack.1
-rshift + lalt + fn - 2 : yabai -m window --focus stack.2
-rshift + lalt + fn - 3 : yabai -m window --focus stack.3
-rshift + lalt + fn - 4 : yabai -m window --focus stack.4
-rshift + lalt + fn - 5 : yabai -m window --focus stack.5
-rshift + lalt + fn - 6 : yabai -m window --focus stack.6
-rshift + lalt + fn - 7 : yabai -m window --focus stack.7
-rshift + lalt + fn - 8 : yabai -m window --focus stack.8
-rshift + lalt + fn - 9 : yabai -m window --focus stack.9
+# Resize window: y/u/i/o, the row above h/j/k/l
+rshift + lalt - y : yabai -m window --resize left:-20:0  || yabai -m window --resize right:-20:0
+rshift + lalt - u : yabai -m window --resize bottom:0:20 || yabai -m window --resize top:0:20
+rshift + lalt - i : yabai -m window --resize top:0:-20   || yabai -m window --resize bottom:0:-20
+rshift + lalt - o : yabai -m window --resize right:20:0  || yabai -m window --resize left:20:0
 
-# Swap window (WINKEY2|WINKEY3)
+# Focus the N-th window of the stack; 0 is the last one
+rshift + lalt - 0 : yabai -m window --focus stack.last
+rshift + lalt - 1 : yabai -m window --focus stack.1
+rshift + lalt - 2 : yabai -m window --focus stack.2
+rshift + lalt - 3 : yabai -m window --focus stack.3
+rshift + lalt - 4 : yabai -m window --focus stack.4
+rshift + lalt - 5 : yabai -m window --focus stack.5
+rshift + lalt - 6 : yabai -m window --focus stack.6
+rshift + lalt - 7 : yabai -m window --focus stack.7
+rshift + lalt - 8 : yabai -m window --focus stack.8
+rshift + lalt - 9 : yabai -m window --focus stack.9
+
+# Focus space
+# NOTE: 0x21 is `[` and 0x1E is `]`
+rshift + lalt - 0x21 : yabai -m space --focus prev || yabai -m space --focus last
+rshift + lalt - 0x1E : yabai -m space --focus next || yabai -m space --focus first
+rshift + lalt - r : yabai -m space --focus recent
+
+# Focus display
+# NOTE: 0x2B is `,` and 0x2F is `.`: the previous and next display, wrapping around,
+# \     so with two displays either key goes to the other one.
+rshift + lalt - 0x2B : yabai -m display --focus prev || yabai -m display --focus last
+rshift + lalt - 0x2F : yabai -m display --focus next || yabai -m display --focus first
+
+# Toggle window layout; s is the same as f
+# NOTE: z fills the screen past the padding, without macOS's own fullscreen; again, back to the layout.
+rshift + lalt - f : yabai -m window --toggle float; [ "$(yabai -m query --windows is-floating --window | jq '.["is-floating"]')" = 'true' ] && hs -c "fhs.window.center_window(0.6)"; command -v sketchybar &> /dev/null && sketchybar --trigger skhd_window_type_changed
+rshift + lalt - s : yabai -m window --toggle float; [ "$(yabai -m query --windows is-floating --window | jq '.["is-floating"]')" = 'true' ] && hs -c "fhs.window.center_window(0.6)"; command -v sketchybar &> /dev/null && sketchybar --trigger skhd_window_type_changed
+rshift + lalt - e : yabai -m window --toggle zoom-parent; command -v sketchybar &> /dev/null && sketchybar --trigger skhd_window_type_changed
+rshift + lalt - z : yabai -m window --toggle windowed-fullscreen; command -v sketchybar &> /dev/null && sketchybar --trigger skhd_window_type_changed
+rshift + lalt - t : yabai -m window --toggle split; command -v sketchybar &> /dev/null && sketchybar --trigger skhd_window_type_changed
+
+# Size and place a window (Hammerspoon); a tiled window floats first
+# NOTE: space cycles the size: centered 60%, centered 85%, the whole screen.
+# NOTE: q/w on a window that already fills that half move it on to the next display that way.
+rshift + lalt - space : [ "$(yabai -m query --windows is-floating --window | jq '.["is-floating"]')" = 'true' ] || yabai -m window --toggle float; hs -c "fhs.window.cycle_window_size()"; command -v sketchybar &> /dev/null && sketchybar --trigger skhd_window_type_changed
+rshift + lalt - q : [ "$(yabai -m query --windows is-floating --window | jq '.["is-floating"]')" = 'true' ] || yabai -m window --toggle float; hs -c "fhs.window.move_window_to_left_half()"; command -v sketchybar &> /dev/null && sketchybar --trigger skhd_window_type_changed
+rshift + lalt - w : [ "$(yabai -m query --windows is-floating --window | jq '.["is-floating"]')" = 'true' ] || yabai -m window --toggle float; hs -c "fhs.window.move_window_to_right_half()"; command -v sketchybar &> /dev/null && sketchybar --trigger skhd_window_type_changed
+
+
+# ┌──────────────────────────────────────────────────────────┐
+# │                      Move (WINKEY2)                      │
+# └──────────────────────────────────────────────────────────┘
+
+# Swap the window with the one that way
 lctrl + rshift + lalt - h : yabai -m window --swap west
 lctrl + rshift + lalt - j : yabai -m window --swap south
 lctrl + rshift + lalt - k : yabai -m window --swap north
 lctrl + rshift + lalt - l : yabai -m window --swap east
-rshift + lalt + fn - p : id=$(yabai -m query --windows id --window | jq '.id'); { yabai -m window --swap stack.prev || yabai -m window --swap stack.last; } && yabai -m window --focus "$id"
-rshift + lalt + fn - n : id=$(yabai -m query --windows id --window | jq '.id'); { yabai -m window --swap stack.next || yabai -m window --swap stack.first; } && yabai -m window --focus "$id"
 
-# Resize window (WINKEY5)
-rshift - h : yabai -m window --resize left:-20:0  || yabai -m window --resize right:-20:0
-rshift - j : yabai -m window --resize bottom:0:20 || yabai -m window --resize top:0:20
-rshift - k : yabai -m window --resize top:0:-20   || yabai -m window --resize bottom:0:-20
-rshift - l : yabai -m window --resize right:20:0  || yabai -m window --resize left:20:0
+# Warp the window into the one that way, splitting it: hold Esc, then left shift, then the key
+lctrl + lshift + rshift + lalt - h : yabai -m window --warp west
+lctrl + lshift + rshift + lalt - j : yabai -m window --warp south
+lctrl + lshift + rshift + lalt - k : yabai -m window --warp north
+lctrl + lshift + rshift + lalt - l : yabai -m window --warp east
 
-# Move window (WINKEY4)
-lctrl + rshift + lalt + fn - h : yabai -m window --warp west
-lctrl + rshift + lalt + fn - j : yabai -m window --warp south
-lctrl + rshift + lalt + fn - k : yabai -m window --warp north
-lctrl + rshift + lalt + fn - l : yabai -m window --warp east
+# Move the window up or down its stack, the focus staying on it
+lctrl + rshift + lalt - p : id=$(yabai -m query --windows id --window | jq '.id'); { yabai -m window --swap stack.prev || yabai -m window --swap stack.last; } && yabai -m window --focus "$id"
+lctrl + rshift + lalt - n : id=$(yabai -m query --windows id --window | jq '.id'); { yabai -m window --swap stack.next || yabai -m window --swap stack.first; } && yabai -m window --focus "$id"
 
-# Stack window (WINKEY3)
-rshift + lalt + fn - h : ($HOME/.config/yabai/stack.sh west)  && sketchybar --trigger skhd_window_type_changed
-rshift + lalt + fn - j : ($HOME/.config/yabai/stack.sh south) && sketchybar --trigger skhd_window_type_changed
-rshift + lalt + fn - k : ($HOME/.config/yabai/stack.sh north) && sketchybar --trigger skhd_window_type_changed
-rshift + lalt + fn - l : ($HOME/.config/yabai/stack.sh east)  && sketchybar --trigger skhd_window_type_changed
+# Move the window to the N-th place of its stack, the focus staying on it; 0 is the last place
+lctrl + rshift + lalt - 0 : id=$(yabai -m query --windows id --window | jq '.id'); yabai -m window --swap stack.last && yabai -m window --focus "$id"
+lctrl + rshift + lalt - 1 : id=$(yabai -m query --windows id --window | jq '.id'); yabai -m window --swap stack.1 && yabai -m window --focus "$id"
+lctrl + rshift + lalt - 2 : id=$(yabai -m query --windows id --window | jq '.id'); yabai -m window --swap stack.2 && yabai -m window --focus "$id"
+lctrl + rshift + lalt - 3 : id=$(yabai -m query --windows id --window | jq '.id'); yabai -m window --swap stack.3 && yabai -m window --focus "$id"
+lctrl + rshift + lalt - 4 : id=$(yabai -m query --windows id --window | jq '.id'); yabai -m window --swap stack.4 && yabai -m window --focus "$id"
+lctrl + rshift + lalt - 5 : id=$(yabai -m query --windows id --window | jq '.id'); yabai -m window --swap stack.5 && yabai -m window --focus "$id"
+lctrl + rshift + lalt - 6 : id=$(yabai -m query --windows id --window | jq '.id'); yabai -m window --swap stack.6 && yabai -m window --focus "$id"
+lctrl + rshift + lalt - 7 : id=$(yabai -m query --windows id --window | jq '.id'); yabai -m window --swap stack.7 && yabai -m window --focus "$id"
+lctrl + rshift + lalt - 8 : id=$(yabai -m query --windows id --window | jq '.id'); yabai -m window --swap stack.8 && yabai -m window --focus "$id"
+lctrl + rshift + lalt - 9 : id=$(yabai -m query --windows id --window | jq '.id'); yabai -m window --swap stack.9 && yabai -m window --focus "$id"
 
-# Toggle window layout (WINKEY1)
-rshift + lalt - f : yabai -m window --toggle float; [ $(yabai -m query --windows is-floating --window | jq '.["is-floating"]') = 'true' ] && hs -c "fhs.window.center_window(0.6)"; command -v sketchybar &> /dev/null && sketchybar --trigger skhd_window_type_changed
-rshift + lalt - s : yabai -m window --toggle float; [ $(yabai -m query --windows is-floating --window | jq '.["is-floating"]') = 'true' ] && hs -c "fhs.window.center_window(0.6)"; command -v sketchybar &> /dev/null && sketchybar --trigger skhd_window_type_changed
-# rshift + lalt - s : [ $(yabai -m query --windows is-floating --window | jq '.["is-floating"]') = 'true' ] && yabai -m window --toggle float; command -v sketchybar &> /dev/null && sketchybar --trigger skhd_window_type_changed
-rshift + lalt - e : yabai -m window --toggle zoom-parent; command -v sketchybar &> /dev/null && sketchybar --trigger skhd_window_type_changed
-# TEST: Show/hide the Music scratchpad (rule in yabairc); launch Music when it has no window yet
-rshift + lalt - m : yabai -m window --toggle music || open -a Music
-# TEST: Fill the screen ignoring padding, without native fullscreen (yabai >= 7.1.2)
-rshift + lalt - z : yabai -m window --toggle windowed-fullscreen; command -v sketchybar &> /dev/null && sketchybar --trigger skhd_window_type_changed
-rshift + lalt - t : yabai -m window --toggle split; command -v sketchybar &> /dev/null && sketchybar --trigger skhd_window_type_changed
-rshift + lalt - space : yabai -m window --toggle pip; command -v sketchybar &> /dev/null && sketchybar --trigger skhd_window_type_changed
+# Move window to space, and follow it
+lctrl + rshift + lalt - 0x21 : yabai -m window --space prev --focus || yabai -m window --space last --focus
+lctrl + rshift + lalt - 0x1E : yabai -m window --space next --focus || yabai -m window --space first --focus
 
+# Move window to display, and follow it
+lctrl + rshift + lalt - 0x2B : yabai -m window --display prev --focus || yabai -m window --display last --focus
+lctrl + rshift + lalt - 0x2F : yabai -m window --display next --focus || yabai -m window --display first --focus
 
-# ┌──────────────────────────────────────────────────────────┐
-# │                          Space                           │
-# └──────────────────────────────────────────────────────────┘
+# Stack the window onto the one that way (stack.sh): y/u/i/o, the row above h/j/k/l
+lctrl + rshift + lalt - y : ($HOME/.config/yabai/stack.sh west)  && sketchybar --trigger skhd_window_type_changed
+lctrl + rshift + lalt - u : ($HOME/.config/yabai/stack.sh south) && sketchybar --trigger skhd_window_type_changed
+lctrl + rshift + lalt - i : ($HOME/.config/yabai/stack.sh north) && sketchybar --trigger skhd_window_type_changed
+lctrl + rshift + lalt - o : ($HOME/.config/yabai/stack.sh east)  && sketchybar --trigger skhd_window_type_changed
 
-# Create/Destroy space (WINKEY2)
-lctrl + rshift + lalt - c : yabai -m space --create && yabai -m window --space last --focus
+# Create/Destroy space
+# NOTE: The new space is the last of this display; `last` would be the last space of the last display.
+lctrl + rshift + lalt - c : yabai -m space --create && yabai -m window --space "$(yabai -m query --displays --display | jq '.spaces[-1]')" --focus
 lctrl + rshift + lalt - d : yabai -m space --destroy
 
-# Toggle space layout (WINKEY2)
+# Toggle space layout
 lctrl + rshift + lalt - b : [ "$(yabai -m query --spaces type --space | jq -r '.type')" = "bsp" ] && yabai -m space --layout stack || yabai -m space --layout bsp  ; command -v sketchybar &> /dev/null && sketchybar --trigger skhd_space_type_changed
 lctrl + rshift + lalt - s : [ "$(yabai -m query --spaces type --space | jq -r '.type')" = "stack" ] && yabai -m space --layout bsp || yabai -m space --layout stack; command -v sketchybar &> /dev/null && sketchybar --trigger skhd_space_type_changed
 lctrl + rshift + lalt - f : [ "$(yabai -m query --spaces type --space | jq -r '.type')" = "float" ] && yabai -m space --layout bsp || yabai -m space --layout float; command -v sketchybar &> /dev/null && sketchybar --trigger skhd_space_type_changed
 
-# Rotate and mirror space (WINKEY2)
+# Rotate and mirror space
 lctrl + rshift + lalt - z : yabai -m space --rotate 270
-lctrl + rshift + lalt - y : yabai -m space --mirror y-axis
 lctrl + rshift + lalt - x : yabai -m space --mirror x-axis
+lctrl + rshift + lalt - v : yabai -m space --mirror y-axis
 
-# Balance size of windows (WINKEY3)
+# Balance size of windows
 # NOTE: 0x18 is `=`
-rshift + lalt + fn - 0x18 : yabai -m space --balance
-rshift + lalt + fn - o : yabai -m window --ratio abs:0.5
+lctrl + rshift + lalt - 0x18 : yabai -m space --balance
 
-# Focus space (WINKEY2)
-lctrl + rshift + lalt - p : yabai -m space --focus prev || yabai -m space --focus last
-lctrl + rshift + lalt - n : yabai -m space --focus next || yabai -m space --focus first
-lctrl + rshift + lalt - r : yabai -m space --focus recent
-lctrl + rshift + lalt - 1 : yabai -m space --focus 1
-lctrl + rshift + lalt - 2 : yabai -m space --focus 2
-lctrl + rshift + lalt - 3 : yabai -m space --focus 3
-lctrl + rshift + lalt - 4 : yabai -m space --focus 4
-lctrl + rshift + lalt - 5 : yabai -m space --focus 5
-lctrl + rshift + lalt - 6 : yabai -m space --focus 6
-lctrl + rshift + lalt - 7 : yabai -m space --focus 7
-lctrl + rshift + lalt - 8 : yabai -m space --focus 8
-lctrl + rshift + lalt - 9 : yabai -m space --focus 9
-lctrl + rshift + lalt - 0 : yabai -m space --focus 10
-
-# Move window to space (WINKEY4)
-lctrl + rshift + lalt + fn - p : yabai -m window --space prev --focus || yabai -m window --space last --focus
-lctrl + rshift + lalt + fn - n : yabai -m window --space next --focus || yabai -m window --space first --focus
-lctrl + rshift + lalt + fn - r : yabai -m window --space recent --focus
-lctrl + rshift + lalt + fn - 1 : yabai -m window --space  1 --focus
-lctrl + rshift + lalt + fn - 2 : yabai -m window --space  2 --focus
-lctrl + rshift + lalt + fn - 3 : yabai -m window --space  3 --focus
-lctrl + rshift + lalt + fn - 4 : yabai -m window --space  4 --focus
-lctrl + rshift + lalt + fn - 5 : yabai -m window --space  5 --focus
-lctrl + rshift + lalt + fn - 6 : yabai -m window --space  6 --focus
-lctrl + rshift + lalt + fn - 7 : yabai -m window --space  7 --focus
-lctrl + rshift + lalt + fn - 8 : yabai -m window --space  8 --focus
-lctrl + rshift + lalt + fn - 9 : yabai -m window --space  9 --focus
-lctrl + rshift + lalt + fn - 0 : yabai -m window --space 10 --focus
-
-
-# ┌──────────────────────────────────────────────────────────┐
-# │                         Display                          │
-# └──────────────────────────────────────────────────────────┘
-
-# # Focus display focused before the current one (so you can alternate)
-# yabai -m display --focus recent
-# # Focus previous display by arrangement index
-# yabai -m display --focus prev
-# # Focus next display by arrangement index
-# yabai -m display --focus next
-
-
-# ┌──────────────────────────────────────────────────────────┐
-# │                       Hammerspoon                        │
-# └──────────────────────────────────────────────────────────┘
-
-# Manage window (WINKEY1)
-rshift + lalt - 1 : hs -c "fhs.window.center_window(0.6)"
-rshift + lalt - 2 : hs -c "fhs.window.center_window(0.85)"
-rshift + lalt - 3 : hs -c "fhs.window.maximize_window()"
-rshift + lalt - q : hs -c "fhs.window.move_window_to_left_half()"
-rshift + lalt - w : hs -c "fhs.window.move_window_to_right_half()"
+# Restart yabai
+lctrl + rshift + lalt - r : yabai --restart-service
