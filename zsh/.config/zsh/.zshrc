@@ -48,7 +48,7 @@ alias gcmm='git commit -m' gcmmd='gcmm "$(date)"'
 # ┄┄┄ Yabai
 (( $+commands[yabai] )) && alias yabai_sudo='echo "$(whoami) ALL=(root) NOPASSWD: sha256:$(shasum -a 256 "${commands[yabai]}" | cut -d " " -f 1) ${commands[yabai]} --load-sa" | sudo tee /private/etc/sudoers.d/yabai > /dev/null'
 # ┄┄┄ Ripgrep
-(( $+commands[rg] )) && alias rg="rg --ignore-file '$XDG_CONFIG_HOME/git/ignore'"
+(( $+commands[rg] )) && alias rg="rg --ignore-file '$XDG_CONFIG_HOME/git/ignore' --hyperlink-format=kitty"
 
 
 # ═════════════════════════ Plugins ══════════════════════════
