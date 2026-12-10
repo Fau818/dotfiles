@@ -168,3 +168,18 @@ if [[ -n "$SSH_CONNECTION" || -n "$TMUX" ]]; then
   add-zsh-hook preexec __mark_cmd_start
   add-zsh-hook precmd __mark_cmd_end
 fi
+
+
+# ══════════════════════════ Kitty ═══════════════════════════
+
+# Neovim marks its kitty window while it runs (user vars `in_editor` and `nvim_nav`, nvim's `config/kitty.lua`), so
+# kitty hands it cmd+v and ctrl+h/j/k/l, and unmarks it on quitting. One that crashed or was killed leaves the marks,
+# and the shell would get those keys; a prompt means Neovim is gone, so clear them. Not from Neovim's own terminal.
+if [[ "$TERM" == 'xterm-kitty' && -z "$NVIM" ]]; then
+  function __clear_nvim_marks() {
+    [[ -t 1 ]] && print -rn -- $'\e]1337;SetUserVar=in_editor\a\e]1337;SetUserVar=nvim_nav\a'
+  }
+
+  autoload -Uz add-zsh-hook
+  add-zsh-hook precmd __clear_nvim_marks
+fi
