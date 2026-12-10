@@ -140,9 +140,8 @@ yabai -m signal --add event=window_destroyed action="$HOME/.config/yabai/destroy
 yabai -m signal --add event=window_destroyed action="$HOME/.config/yabai/refocus_window.sh '$white_list|$extra_list'"
 yabai -m signal --add event=application_hidden action="$HOME/.config/yabai/refocus_window.sh 'Finder'"
 
-# TODO: Setup
-# Stackline - refresh on window focus to update stack indicators after swap
-# yabai -m signal --add event=window_focused action="command -v hs &> /dev/null && hs -c 'if stackline then stackline:refresh() end'"
+# HACK: Put a window back into the stack after it leaves native fullscreen. (Arc/Dia)
+yabai -m signal --add event=window_resized app="$white_list" action="$HOME/.config/yabai/retile_after_fullscreen.sh"
 
 # Sketchybar
 yabai -m signal --add event=window_created      action="command -v sketchybar &> /dev/null && sketchybar --trigger yabai_window_created"
