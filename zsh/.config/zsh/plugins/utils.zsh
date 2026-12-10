@@ -94,3 +94,61 @@ if (( $+commands[surge-cli] )); then
     surge-cli --raw proxy-runtime-status "${1:-PTailnet}" | jq -r "$program" | column -t -s $'\t'
   }
 fi
+
+
+# ═══════════════════════════ SSH ════════════════════════════
+
+# ─── Kitty's Terminfo ───────────────────────────────────────
+# ssh from kitty, which first gives a host reached by name alone kitty's terminfo (ssh sends `TERM=xterm-kitty`).
+#   1. Once per host key, so a rebuilt server, whose new key ssh makes you accept, counts as new; options or a remote
+#      command skip the check.
+#   2. A short connection of its own installs the terminfo where it is missing; it shares no connection, since a
+#      login that rides on one shows no MOTD. Then the login follows as usual.
+#   3. If that fails, it says so and logs in anyway.
+if [[ "$TERM" == 'xterm-kitty' ]] && (( $+commands[infocmp] )); then
+  # The marker for host `$1`, named after the end of its key in known_hosts; empty while ssh doesn't know the host.
+  function __ssh_terminfo_mark() {
+    local name files key
+    read -r name files < <(command ssh -G "$1" 2> /dev/null | awk '
+      $1 == "hostname" { h = $2 } $1 == "port" { p = $2 } $1 == "hostkeyalias" { a = $2 }
+      $1 == "userknownhostsfile" { $1 = ""; f = $0 }
+      END { if (a != "" && a != "none") h = a; else if (p != 22) h = "[" h "]:" p; print h, f }')
+    key=$(for file in ${=files}; do ssh-keygen -F "$name" -f "$file" 2> /dev/null; done | awk '!/^#/ { print $NF; exit }')
+    [[ -n "$key" ]] && print -r -- "$XDG_STATE_HOME/ssh-terminfo/${${key[-20,-1]}//\//_}"
+  }
+
+  function ssh() {
+    if (( $# == 1 )) && [[ "$1" != -* ]]; then
+      local mark=$(__ssh_terminfo_mark "$1")
+      if [[ -z "$mark" || ! -e "$mark" ]]; then
+        local install='infocmp xterm-kitty > /dev/null 2>&1 || { mkdir -p ~/.terminfo && tic -x -o ~/.terminfo /dev/stdin 2> /dev/null; }'
+        if infocmp -a xterm-kitty | command ssh -o ControlPath=none "$1" "$install"; then
+          mark=$(__ssh_terminfo_mark "$1")  # The host's key is known by now.
+          [[ -n "$mark" ]] && mkdir -p -- "${mark:h}" && : > "$mark"
+        else
+          echo_warn "ssh: could not give $(echo_hl "$1") kitty's terminfo; logging in anyway."
+        fi
+      fi
+    fi
+    command ssh "$@"
+  }
+fi
+
+
+# ─── Command Marks ──────────────────────────────────────────
+# Over ssh or in tmux, mark where each command starts and ends (OSC 133), as kitty's shell integration does on the
+# Mac, so `notify_on_cmd_finish` covers those commands too; in tmux the marks pass through (`tmux.conf`).
+if [[ -n "$SSH_CONNECTION" || -n "$TMUX" ]]; then
+  function __mark_cmd() {
+    [[ -t 1 ]] || return
+    local mark=$'\e]133;'"$1"$'\a'
+    [[ -n "$TMUX" ]] && mark=$'\ePtmux;\e'"$mark"$'\e\\'
+    print -rn -- "$mark"
+  }
+  function __mark_cmd_start() { __mark_cmd 'C' }
+  function __mark_cmd_end() { __mark_cmd "D;$?" }
+
+  autoload -Uz add-zsh-hook
+  add-zsh-hook preexec __mark_cmd_start
+  add-zsh-hook precmd __mark_cmd_end
+fi

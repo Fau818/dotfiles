@@ -58,6 +58,7 @@ function auto_stow() {
     [pip]='python3'
     [sketchybar]='sketchybar'
     [ssh]='ssh'
+    [tmux]='tmux'
     [uv]='uv'
     [vscode]='code'
     [wakatime]='wakatime-cli'
