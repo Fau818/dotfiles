@@ -71,6 +71,19 @@ if (( $+commands[surge-cli] )); then
   # Print the tailnet the way `tailscale status` does, from Surge's Tailscale policy `$1` (`PTailnet` by default):
   # this device first, then each peer as offline, `direct <address>` or `relay "<DERP region>"`, with its latency.
   function tstatus() {
+    local json ip
+    json=$(surge-cli --raw proxy-runtime-status "${1:-PTailnet}") || return
+    # NOTE: Surge measures latency only over a direct path, so each other online peer gets one timed HTTPS round trip
+    # \     to its Surge API (`http-api` in the profile), which answers even without the key.
+    local rtt=$(
+      for ip in ${(f)"$(jq -r '.tailscale.peers[]? | select(.online and .status != "direct") | .addresses[0]' <<< "$json")"}; do
+        curl -sk --noproxy '*' -m 2 -o /dev/null -w "$ip %{time_appconnect} %{time_starttransfer}\n" "https://$ip:6171/" &
+      done
+      wait
+    )
+    rtt=$(awk '$2 > 0 && $3 > $2 { printf "%s\t%.0f\n", $1, ($3 - $2) * 1000 }' <<< "$rtt" \
+      | jq -Rn '[inputs | split("\t") | {(.[0]): (.[1] | tonumber)}] | add // {}')
+
     local program='
       def short: split(".")[0];
       def path:
@@ -78,7 +91,10 @@ if (( $+commands[surge-cli] )); then
         elif .status == "direct" then "direct \(.directAddress)"
         elif .status == "relay" then "relay \"\(.derpRegionCode)\""
         else .status end;
-      def latency: if .latencyMs then "\(.latencyMs) ms" else "-" end;
+      def latency:
+        if .status == "direct" and .latencyMs then "\(.latencyMs) ms"
+        elif $rtt[.addresses[0]] then "\($rtt[.addresses[0]]) ms"
+        else "-" end;
       # NOTE: Surge reports when this device last talked to the peer, not when the peer was last online.
       def last_activity:
         .lastActivityAgo as $s
@@ -91,7 +107,7 @@ if (( $+commands[surge-cli] )); then
       | [.selfIPv4, (.selfName | short), "this device"],
         (.peers[] | [.addresses[0], (.name | short), path, latency, last_activity])
       | @tsv'
-    surge-cli --raw proxy-runtime-status "${1:-PTailnet}" | jq -r "$program" | column -t -s $'\t'
+    jq -r --argjson rtt "$rtt" "$program" <<< "$json" | column -t -s $'\t'
   }
 fi
 
